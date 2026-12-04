@@ -1,0 +1,384 @@
+<div class="app-frame">
+  <aside class="sidebar">
+    <a class="brand" href="#" (click)="$event.preventDefault(); selectView('overview')">
+      <span class="brand-mark"><span></span><span></span><span></span></span>
+      <span class="brand-copy"><strong>scampattern</strong><small>COMMUNITY SIGNAL DESK</small></span>
+    </a>
+
+    <div class="workspace-label">WORKSPACE</div>
+    <nav class="main-nav" aria-label="Main navigation">
+      <button *ngFor="let item of views" type="button" class="nav-item"
+        [class.active]="view === item.id" [attr.aria-label]="item.label"
+        [attr.aria-current]="view === item.id ? 'page' : null" (click)="selectView(item.id)">
+        <span class="nav-icon">{{ item.icon }}</span>
+        <span>{{ item.label }}</span>
+        <span *ngIf="item.id === 'alerts' && alerts.length" class="nav-count">{{ alerts.length }}</span>
+      </button>
+    </nav>
+
+    <div *ngIf="isStaff" class="workspace-label staff-label">TRUST & SAFETY</div>
+    <nav *ngIf="isStaff" class="main-nav" aria-label="Trust and safety navigation">
+      <button type="button" class="nav-item" [class.active]="view === 'moderation'" (click)="selectView('moderation')">
+        <span class="nav-icon">◎</span><span>Review workspace</span>
+        <span *ngIf="adminSummary?.pending_report_count" class="nav-count">{{ adminSummary?.pending_report_count }}</span>
+      </button>
+      <button *ngIf="isAdmin" type="button" class="nav-item" [class.active]="view === 'admin'" (click)="selectView('admin')">
+        <span class="nav-icon">⚙</span><span>Administration</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="community-card">
+        <span class="live-dot"></span>
+        <div><strong>Community intelligence</strong><small>Evidence first. People always.</small></div>
+      </div>
+      <button *ngIf="user" type="button" class="profile-button" (click)="selectView('profile')">
+        <span class="avatar">{{ (user.profile?.display_name || user.email).slice(0, 1).toUpperCase() }}</span>
+        <span class="profile-identity"><strong>{{ user.profile?.display_name || user.email }}</strong><small>{{ user.role | titlecase }}</small></span>
+        <span class="profile-more">···</span>
+      </button>
+      <button *ngIf="!user" type="button" class="sign-in-sidebar" (click)="openAuth('login')">
+        <span class="avatar guest-avatar">↗</span><span>Sign in to your account</span>
+      </button>
+    </div>
+  </aside>
+
+  <main class="main-area">
+    <header class="topbar">
+      <div class="breadcrumbs"><span>ScamPattern</span><span class="crumb-slash">/</span><strong>{{ pageTitle }}</strong></div>
+      <div class="topbar-actions">
+        <span class="region-pill"><span class="india-dot"></span> INDIA NETWORK</span>
+        <button type="button" class="icon-button" aria-label="View alerts" (click)="selectView('alerts')">◉</button>
+        <button *ngIf="!user" type="button" class="button button-dark button-small" (click)="openAuth('login')">Sign in <span>↗</span></button>
+        <button *ngIf="user" type="button" class="button button-quiet button-small" [disabled]="busy === 'logout'" (click)="logout()">
+          {{ busy === 'logout' ? 'Signing out…' : 'Sign out' }}
+        </button>
+      </div>
+    </header>
+
+    <div class="page-scroll">
+      <div *ngIf="apiError" class="notice notice-error" role="alert">
+        <span class="notice-symbol">!</span><span>{{ apiError }}</span>
+        <button type="button" aria-label="Dismiss error" (click)="apiError = ''">×</button>
+      </div>
+      <div *ngIf="toastMessage" class="toast" role="status"><span>✓</span>{{ toastMessage }}</div>
+      <div *ngIf="isBooting" class="loading-bar"><span></span></div>
+
+      <section *ngIf="view === 'overview'" class="page-content">
+        <div class="welcome-row">
+          <div>
+            <p class="eyebrow"><span class="live-dot"></span> COMMUNITY SIGNAL · LIVE</p>
+            <h1>See the pattern.<br><span>Stop the next scam.</span></h1>
+            <p class="lead">Real reports. Connected evidence. A safer signal for everyone.</p>
+          </div>
+          <div class="welcome-aside">
+            <div class="orbit-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><span class="orbit-core">S</span><i class="orbit-point point-one"></i><i class="orbit-point point-two"></i><i class="orbit-point point-three"></i></div>
+            <span class="aside-caption">CONNECTING THE<br>COMMUNITY DOTS</span>
+          </div>
+        </div>
+
+        <div *ngIf="isStaff && adminSummary" class="metric-row">
+          <article class="metric-card"><span class="metric-icon metric-lime">↗</span><div><small>COMMUNITY REPORTS</small><strong>{{ adminSummary.report_count }}</strong><span>Signals shared with us</span></div></article>
+          <article class="metric-card"><span class="metric-icon metric-yellow">◷</span><div><small>AWAITING REVIEW</small><strong>{{ adminSummary.pending_report_count }}</strong><span>Needs a human look</span></div></article>
+          <article class="metric-card"><span class="metric-icon metric-blue">⌘</span><div><small>KNOWN PATTERNS</small><strong>{{ adminSummary.pattern_count }}</strong><span>{{ adminSummary.verified_pattern_count }} verified for discovery</span></div></article>
+        </div>
+
+        <div class="overview-grid">
+          <section class="panel check-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow">A QUICK SECOND OPINION</p><h2>Check something suspicious</h2></div>
+              <span class="panel-step">01 <i>/</i> CHECK</span>
+            </div>
+            <p class="panel-copy">Paste a message or indicator. We’ll compare it with verified community intelligence and share practical next steps.</p>
+            <form (ngSubmit)="runCheck()" class="check-form">
+              <div class="segmented-control" role="group" aria-label="What are you checking?">
+                <button *ngFor="let type of ['TEXT', 'URL', 'PHONE', 'UPI']" type="button"
+                  [class.selected]="checkType === type" (click)="checkType = $any(type)">{{ type }}</button>
+              </div>
+              <textarea name="checkContent" [(ngModel)]="checkContent" rows="4" maxlength="10000"
+                placeholder="Paste the message, link, phone number or UPI ID here…" aria-label="Suspicious content to check"></textarea>
+              <div class="form-footer"><span>🔒 Your check is not published as a report.</span><button class="button button-lime" type="submit" [disabled]="busy === 'check'">{{ busy === 'check' ? 'Checking…' : 'Check for signals' }} <span>↗</span></button></div>
+            </form>
+
+            <div *ngIf="checkResult" class="result-card" aria-live="polite">
+              <div class="result-topline"><span class="result-mark">✳</span><div><small>ASSESSMENT · NOT A VERDICT</small><strong>{{ checkResult.classification.replaceAll('_', ' ') }}</strong></div><span class="confidence-chip" *ngIf="confidence(checkResult.detection)">{{ confidence(checkResult.detection) }}% model confidence</span></div>
+              <p *ngIf="checkResult.detection.summary">{{ checkResult.detection.summary }}</p>
+              <div *ngIf="checkResult.matching_patterns.length" class="match-list">
+                <small>VERIFIED COMMUNITY MATCHES</small>
+                <button *ngFor="let match of checkResult.matching_patterns" type="button" class="match-item" (click)="selectView('patterns')">
+                  <span class="verified-tick">✓</span>{{ match.title }}<span class="match-tag">{{ match.matched_indicator_type || 'PATTERN' }}</span>
+                </button>
+              </div>
+              <ul class="recommendations"><li *ngFor="let tip of checkResult.recommendations">{{ tip }}</li></ul>
+              <p class="disclaimer">{{ checkResult.disclaimer }}</p>
+            </div>
+          </section>
+
+          <section class="panel signal-panel">
+            <div class="panel-heading"><div><p class="eyebrow">COMMUNITY-VERIFIED</p><h2>Signals to know</h2></div><span class="panel-mark">↗</span></div>
+            <div *ngIf="trending.length; else emptySignals" class="signal-list">
+              <button *ngFor="let pattern of trending.slice(0, 4); let i = index" class="signal-item" type="button" (click)="selectView('patterns')">
+                <span class="signal-index">0{{ i + 1 }}</span>
+                <span class="signal-main"><strong>{{ pattern.title }}</strong><small>{{ pattern.category || 'COMMUNITY PATTERN' }} <i>·</i> {{ pattern.report_count || 0 }} reports</small></span>
+                <span class="signal-arrow">↗</span>
+              </button>
+            </div>
+            <ng-template #emptySignals><div class="empty-state compact-empty"><span>⌁</span><strong>New signals are taking shape</strong><p>Verified patterns will appear here as the community shares evidence.</p></div></ng-template>
+            <button type="button" class="text-link" (click)="selectView('patterns')">Explore the intelligence library <span>→</span></button>
+            <div class="privacy-note"><span>✳</span><p><strong>Evidence, not accusation.</strong><br>Similar reports can reveal a tactic. They do not prove an individual is a criminal.</p></div>
+          </section>
+        </div>
+
+        <section class="bottom-cta">
+          <div class="cta-glyph">＋</div><div><p class="eyebrow">EVERY DETAIL CAN HELP</p><h2>Received something that feels off?</h2><p>Share it privately. Your report stays yours until a human review.</p></div>
+          <button type="button" class="button button-dark" (click)="selectView('report')">Share a report <span>↗</span></button>
+        </section>
+        <footer class="page-foot"><span>SCAMPATTERN · INDIA FIRST, COMMUNITY ALWAYS</span><span>AI offers signals. People review evidence.</span></footer>
+      </section>
+
+      <section *ngIf="view === 'check'" class="page-content inner-page">
+        <div class="page-intro"><p class="eyebrow">CHECK BEFORE YOU ACT</p><h1>A calm second opinion.</h1><p>Compare a suspicious message or identifier with the evidence the community has already reviewed.</p></div>
+        <section class="panel form-panel">
+          <div class="segmented-control">
+            <button *ngFor="let type of ['TEXT', 'URL', 'PHONE', 'UPI']" type="button" [class.selected]="checkType === type" (click)="checkType = $any(type)">{{ type }}</button>
+          </div>
+          <label class="field-label" for="checker-input">{{ checkType === 'TEXT' ? 'Message or email' : checkType === 'URL' ? 'Suspicious URL' : checkType === 'PHONE' ? 'Phone number' : 'UPI identifier' }}</label>
+          <textarea id="checker-input" name="checkContentFull" [(ngModel)]="checkContent" rows="8" maxlength="10000" placeholder="Paste the content you want to check."></textarea>
+          <div class="form-footer"><span>Do not share OTPs, passwords or bank credentials.</span><button type="button" class="button button-lime" [disabled]="busy === 'check'" (click)="runCheck()">{{ busy === 'check' ? 'Checking…' : 'Check this content' }} <span>↗</span></button></div>
+          <div *ngIf="checkResult" class="result-card result-full">
+            <div class="result-topline"><span class="result-mark">✳</span><div><small>COMMUNITY MATCH · MODEL ASSESSMENT</small><strong>{{ checkResult.classification.replaceAll('_', ' ') }}</strong></div><span class="confidence-chip" *ngIf="confidence(checkResult.detection)">{{ confidence(checkResult.detection) }}% confidence</span></div>
+            <div class="analysis-grid">
+              <div><small>CLASSIFICATION</small><strong>{{ analysisCategory(checkResult.detection).replaceAll('_', ' ') }}</strong></div>
+              <div><small>REQUESTED ACTION</small><strong>{{ checkResult.detection.requested_action || 'Not detected' }}</strong></div>
+              <div><small>TACTICS DETECTED</small><strong>{{ checkResult.detection.tactics?.join(', ') || 'None identified' }}</strong></div>
+            </div>
+            <p *ngIf="checkResult.detection.summary">{{ checkResult.detection.summary }}</p>
+            <div *ngIf="checkResult.matching_patterns.length" class="match-list"><small>VERIFIED PATTERNS MATCHED</small><div *ngFor="let match of checkResult.matching_patterns" class="match-item"><span class="verified-tick">✓</span>{{ match.title }}<span class="match-tag">{{ match.matched_indicator_type || 'PATTERN' }}</span></div></div>
+            <ul class="recommendations"><li *ngFor="let tip of checkResult.recommendations">{{ tip }}</li></ul>
+            <p class="disclaimer">{{ checkResult.disclaimer }}</p>
+          </div>
+        </section>
+        <div class="notice notice-info"><span class="notice-symbol">i</span><span>A match is historical evidence, not proof about who sent this message. No match does not mean a message is safe.</span></div>
+      </section>
+
+      <section *ngIf="view === 'report'" class="page-content inner-page">
+        <div class="page-intro"><p class="eyebrow">SHARE A SIGNAL · PRIVATE BY DEFAULT</p><h1>Help connect the dots.</h1><p>Tell us what happened. Your report is not published automatically; it stays private unless an authorized reviewer approves it.</p></div>
+        <div *ngIf="submittedReport as sent" class="submitted-card">
+          <span class="submitted-check">✓</span><div><p class="eyebrow">REPORT RECEIVED</p><h2>{{ sent.report_id }}</h2><p>Processing: <strong>{{ sent.processing_status }}</strong> · Review: <strong>{{ sent.moderation_status }}</strong></p><p class="submitted-analysis" *ngIf="sent.analysis?.summary">{{ sent.analysis?.summary }}</p><small>Automated analysis is an assessment—not evidence that a crime occurred.</small></div>
+          <button type="button" class="button button-quiet" (click)="submittedReport = null">Submit another</button>
+        </div>
+        <section *ngIf="!submittedReport" class="panel form-panel report-form-panel">
+          <div class="form-step"><span>01</span><div><strong>What did you receive?</strong><small>Start with the message or suspicious link.</small></div></div>
+          <form (ngSubmit)="submitReport()">
+            <div class="field-grid">
+              <label class="field-label">Submission type
+                <select name="reportType" [(ngModel)]="reportType"><option value="TEXT">Message or text</option><option value="URL">Suspicious URL</option></select>
+              </label>
+              <label class="field-label">Where did it arrive?
+                <select name="reportChannel" [(ngModel)]="reportChannel"><option value="SMS">SMS / text message</option><option value="EMAIL">Email</option><option value="PHONE">Phone call</option><option value="WHATSAPP">WhatsApp</option><option value="SOCIAL_MEDIA">Social media</option><option value="WEBSITE">Website</option><option value="OTHER">Other</option></select>
+              </label>
+            </div>
+            <label class="field-label" for="report-content">Message or URL <span class="field-hint">Avoid including OTPs, passwords or full card details.</span></label>
+            <textarea id="report-content" name="reportContent" [(ngModel)]="reportContent" rows="6" minlength="3" maxlength="10000" required placeholder="Paste the suspicious communication here…"></textarea>
+            <label class="field-label" for="report-description">What happened? <span class="field-hint">Optional context, up to 2,000 characters.</span></label>
+            <textarea id="report-description" name="reportDescription" [(ngModel)]="reportDescription" rows="3" maxlength="2000" placeholder="How did you receive it? Did it ask you to do anything?"></textarea>
+            <div class="field-grid">
+              <label class="field-label">Language
+                <select name="reportLanguage" [(ngModel)]="reportLanguage"><option value="en">English</option><option value="hi">Hindi</option><option value="ml">Malayalam</option><option value="ta">Tamil</option><option value="te">Telugu</option><option value="bn">Bengali</option><option value="mr">Marathi</option><option value="other">Other / not sure</option></select>
+              </label>
+              <label class="field-label">Region <span class="field-hint">Optional · India</span>
+                <input name="reportRegion" [(ngModel)]="reportRegion" maxlength="100" placeholder="e.g. Kerala">
+              </label>
+            </div>
+            <label class="anonymous-choice"><input type="checkbox" name="anonymous" [(ngModel)]="reportAnonymous"><span><strong>Submit anonymously</strong><small>Your account will not be linked to this report.</small></span></label>
+            <div class="privacy-note form-privacy"><span>◈</span><p><strong>Your report stays private.</strong><br>It is not shared publicly unless a human moderator approves it. We never automatically visit submitted links.</p></div>
+            <div class="form-footer"><span>By submitting, you confirm this is shared in good faith.</span><button class="button button-lime" type="submit" [disabled]="busy === 'report' || reportContent.trim().length < 3">{{ busy === 'report' ? 'Sending securely…' : 'Submit report' }} <span>↗</span></button></div>
+          </form>
+        </section>
+      </section>
+
+      <section *ngIf="view === 'patterns'" class="page-content inner-page">
+        <div class="page-intro intro-with-tag"><div><p class="eyebrow">PUBLIC INTELLIGENCE · HUMAN VERIFIED</p><h1>Patterns, not panic.</h1><p>Explore active scam patterns backed by approved community reports. Similarity is a signal, never proof of guilt.</p></div><span class="verified-tag">✓ VERIFIED ONLY</span></div>
+        <section class="panel search-panel">
+          <form class="pattern-search" (ngSubmit)="searchPatterns()">
+            <label class="search-input-wrap"><span>⌕</span><input name="patternQuery" [(ngModel)]="patternQuery" maxlength="100" placeholder="Search a tactic, category or phrase…" aria-label="Search patterns"></label>
+            <select name="patternCategory" [(ngModel)]="patternCategory" aria-label="Filter by category"><option value="">All categories</option><option *ngFor="let category of categories" [value]="category.id">{{ category.name }}</option></select>
+            <button type="submit" class="button button-dark" [disabled]="busy === 'patterns'">{{ busy === 'patterns' ? 'Searching…' : 'Search' }} <span>↗</span></button>
+          </form>
+          <form class="indicator-search" (ngSubmit)="searchIndicators()">
+            <span class="indicator-search-label">LOOK UP A VERIFIED INDICATOR</span>
+            <select name="indicatorType" [(ngModel)]="indicatorType" aria-label="Indicator type"><option value="">Type</option><option value="URL">URL</option><option value="DOMAIN">Domain</option><option value="PHONE">Phone</option><option value="UPI">UPI ID</option></select>
+            <input name="indicatorValue" [(ngModel)]="indicatorValue" maxlength="500" placeholder="Enter exact URL, phone or UPI ID" aria-label="Indicator value">
+            <button type="submit" class="button button-quiet" [disabled]="busy === 'patterns' || !indicatorType || !indicatorValue.trim()">Look up <span>⌕</span></button>
+          </form>
+        </section>
+        <div *ngIf="patterns.length; else noPatterns" class="pattern-grid">
+          <article *ngFor="let pattern of patterns" class="pattern-card">
+            <div class="pattern-card-top"><span class="pattern-category">{{ (pattern.category || 'COMMUNITY SIGNAL').replaceAll('_', ' ') }}</span><span class="verified-badge"><span>✓</span> VERIFIED</span></div>
+            <h2>{{ pattern.title }}</h2><p>{{ pattern.description || 'A verified pattern connected through community reports.' }}</p>
+            <div *ngIf="pattern.tactics?.length" class="tactic-list"><span *ngFor="let tactic of pattern.tactics?.slice(0, 3)">{{ tactic.replaceAll('_', ' ') }}</span></div>
+            <div class="pattern-card-footer"><span><strong>{{ pattern.report_count || 0 }}</strong> approved reports</span><span>Last seen {{ formatDate(pattern.last_seen) }}</span></div>
+            <div class="pattern-card-actions"><button type="button" class="text-link" (click)="togglePatternReports(pattern)">{{ expandedPatternId === pattern.pattern_code ? 'Hide reports' : 'View reports' }} <span>↗</span></button><button type="button" class="text-link" (click)="flagPattern(pattern)">Flag for review</button></div>
+            <div *ngIf="expandedPatternId === pattern.pattern_code" class="public-reports">
+              <p *ngIf="busy === 'pattern-reports-' + pattern.pattern_code" class="public-report-note">Loading approved reports…</p>
+              <ng-container *ngIf="busy !== 'pattern-reports-' + pattern.pattern_code">
+                <p *ngIf="!patternReports[pattern.pattern_code]?.length" class="public-report-note">No public reports are available for this pattern.</p>
+                <div *ngFor="let publicReport of patternReports[pattern.pattern_code]" class="public-report"><small>{{ publicReport.channel || 'OTHER' }} · {{ formatDate(publicReport.created_at) }}</small><p>{{ publicReport.sanitized_content }}</p></div>
+              </ng-container>
+            </div>
+            <div class="pattern-footnote">Pattern evidence does not independently verify every related indicator.</div>
+          </article>
+        </div>
+        <ng-template #noPatterns><div class="panel empty-state"><span>⌁</span><h2>{{ busy === 'patterns' ? 'Searching verified intelligence…' : 'No verified patterns found' }}</h2><p>Try a broader keyword or category. Candidate and unverified intelligence remains in human review.</p><button *ngIf="patternQuery || patternCategory" type="button" class="text-link" (click)="patternQuery = ''; patternCategory = ''; searchPatterns()">Clear filters →</button></div></ng-template>
+        <div *ngIf="hasMorePatterns" class="load-more"><button type="button" class="button button-quiet" [disabled]="busy === 'patterns'" (click)="loadMorePatterns()">Load more verified patterns <span>↓</span></button></div>
+      </section>
+
+      <section *ngIf="view === 'reports'" class="page-content inner-page">
+        <div class="page-intro intro-with-tag"><div><p class="eyebrow">YOUR CONTRIBUTIONS</p><h1>Your reports, your control.</h1><p>Review your submissions and automated analysis. Reports stay private unless a moderator approves them.</p></div><button type="button" class="button button-lime" (click)="selectView('report')">＋ New report</button></div>
+        <div *ngIf="!user" class="panel empty-state"><span>◈</span><h2>Sign in to see your submissions</h2><p>Anonymous reports are not linked to an account and cannot be viewed here.</p><button type="button" class="button button-dark" (click)="openAuth('login')">Sign in <span>↗</span></button></div>
+        <div *ngIf="user && reports.length" class="report-list">
+          <article *ngFor="let report of reports" class="report-row">
+            <span class="report-row-mark">↗</span>
+            <div class="report-row-main"><div class="report-title-line"><strong>{{ report.report_code }}</strong><span class="status-pill" [ngClass]="statusClass(report.moderation_status)">{{ (report.moderation_status || 'PENDING').replaceAll('_', ' ') }}</span></div><p>{{ report.sanitized_content || 'Private report content' }}</p><small>{{ report.channel || 'OTHER' }} · {{ formatDate(report.created_at) }} · {{ analysisCategory(report.analysis).replaceAll('_', ' ') }}</small></div>
+            <div class="report-row-actions"><button type="button" class="text-link" (click)="openReport(report)">View analysis <span>↗</span></button><button *ngIf="report.moderation_status !== 'WITHDRAWN' && report.moderation_status !== 'REJECTED'" type="button" class="text-link danger-link" [disabled]="busy === 'withdraw-' + report.report_code" (click)="withdrawReport(report)">Withdraw</button></div>
+          </article>
+          <button *ngIf="nextReportCursor" type="button" class="button button-quiet load-more-button" [disabled]="busy === 'reports'" (click)="loadReports(nextReportCursor)">Load more submissions <span>↓</span></button>
+        </div>
+        <div *ngIf="user && !reports.length && busy !== 'reports'" class="panel empty-state"><span>▤</span><h2>No reports yet</h2><p>When you share a suspicious communication, its private status and analysis will appear here.</p><button type="button" class="button button-dark" (click)="selectView('report')">Submit your first report <span>↗</span></button></div>
+      </section>
+
+      <section *ngIf="view === 'alerts'" class="page-content inner-page">
+        <div class="page-intro"><p class="eyebrow">STAY AWARE, NOT OVERWHELMED</p><h1>Signals worth your attention.</h1><p>Choose how ScamPattern keeps you informed. You can change these preferences any time.</p></div>
+        <div *ngIf="!user" class="panel empty-state"><span>◉</span><h2>Your alerts live with your account</h2><p>Sign in to view in-app alerts and manage your notification preferences.</p><button type="button" class="button button-dark" (click)="openAuth()">Sign in <span>↗</span></button></div>
+        <div *ngIf="user" class="settings-grid">
+          <section class="panel settings-panel"><div class="panel-heading"><div><p class="eyebrow">YOUR INBOX</p><h2>Recent alerts</h2></div></div>
+            <div *ngIf="alerts.length; else noAlerts" class="alert-list">
+              <button *ngFor="let alert of alerts" type="button" class="alert-row" [class.unread]="!alert.read_at" (click)="markAlertRead(alert)"><span class="alert-bullet"></span><span class="alert-content"><strong>{{ alert.title || alert.alert_type || 'Community alert' }}</strong><small>{{ alert.message || 'A new community signal is available.' }}</small><time>{{ formatDate(alert.created_at) }}</time></span><span *ngIf="!alert.read_at" class="new-label">NEW</span></button>
+            </div>
+            <ng-template #noAlerts><div class="empty-state compact-empty"><span>◌</span><strong>All caught up.</strong><p>New alerts will appear here when relevant patterns emerge.</p></div></ng-template>
+          </section>
+          <section class="panel settings-panel"><div class="panel-heading"><div><p class="eyebrow">MAKE IT YOURS</p><h2>Alert preferences</h2></div></div>
+            <label class="toggle-row"><span><strong>In-app alerts</strong><small>See new signals in your ScamPattern inbox.</small></span><input type="checkbox" [(ngModel)]="preferences.in_app_enabled" aria-label="Enable in-app alerts"><i></i></label>
+            <label class="toggle-row"><span><strong>Email alerts</strong><small>Receive relevant pattern notifications by email.</small></span><input type="checkbox" [(ngModel)]="preferences.email_enabled" aria-label="Enable email alerts"><i></i></label>
+            <div class="preference-section"><strong>Categories to follow</strong><small>Leave all unselected to follow every category.</small><div class="category-pills"><button *ngFor="let category of categories" type="button" [class.chosen]="preferences.categories.includes(category.id)" (click)="toggleCategory(category.id)">{{ category.name }}</button></div></div>
+            <div class="preference-section"><strong>Regions to follow</strong><small>Optional regional interest.</small><div class="region-add"><input name="regionInput" [(ngModel)]="regionInput" maxlength="100" placeholder="Add a region"><button type="button" class="button button-quiet" (click)="addRegion()">Add</button></div><div class="region-chips"><button *ngFor="let region of preferences.regions" type="button" (click)="removeRegion(region)">{{ region }} <span>×</span></button></div></div>
+            <button type="button" class="button button-lime save-preferences" [disabled]="busy === 'preferences'" (click)="savePreferences()">{{ busy === 'preferences' ? 'Saving…' : 'Save preferences' }} <span>↗</span></button>
+          </section>
+        </div>
+      </section>
+
+      <section *ngIf="view === 'moderation'" class="page-content inner-page">
+        <div class="page-intro"><p class="eyebrow">TRUST & SAFETY · HUMAN REVIEW</p><h1>Review with context.</h1><p>Automated extraction can help organize evidence. Only authorized people decide what becomes public.</p></div>
+        <div class="review-stats"><div><small>OPEN REPORTS</small><strong>{{ moderationQueue.length }}</strong></div><div><small>CANDIDATE PATTERNS</small><strong>{{ candidatePatterns.length }}</strong></div><span class="review-principle">No report is public until approved.</span></div>
+        <section class="panel moderation-panel"><div class="panel-heading"><div><p class="eyebrow">SUBMISSION QUEUE</p><h2>Reports needing a human review</h2></div><span class="panel-step">{{ moderationQueue.length }} OPEN</span></div>
+          <div *ngIf="moderationQueue.length; else emptyQueue" class="moderation-list">
+            <article *ngFor="let item of moderationQueue" class="moderation-card">
+              <div class="moderation-card-head"><strong>{{ item.report_code }}</strong><span class="status-pill" [ngClass]="statusClass(item.moderation_status)">{{ (item.moderation_status || 'PENDING').replaceAll('_', ' ') }}</span><small>{{ item.channel || 'OTHER' }} · {{ formatDate(item.created_at) }}</small></div>
+              <blockquote>{{ item.sanitized_content || 'Report content is restricted.' }}</blockquote>
+              <div class="analysis-grid"><div><small>MODEL CATEGORY</small><strong>{{ analysisCategory(item.analysis).replaceAll('_', ' ') }}</strong></div><div><small>CONFIDENCE</small><strong>{{ confidence(item.analysis) }}%</strong></div><div><small>TACTICS</small><strong>{{ item.analysis?.tactics?.join(', ') || 'None extracted' }}</strong></div></div>
+              <p *ngIf="item.analysis?.summary" class="moderation-summary">{{ item.analysis?.summary }}</p>
+              <div *ngIf="item.analysis?.entities?.length" class="evidence-list"><small>EXTRACTED INDICATORS · REVIEW BEFORE USE</small><span *ngFor="let entity of item.analysis?.entities">{{ entity.type }} <strong>{{ entity.value || entity.normalized_value }}</strong></span></div>
+              <details *ngIf="canDecide" class="correction-details"><summary>Correct extracted analysis</summary><div class="correction-grid"><label class="field-label">Category<select [name]="'correction-category-' + item.report_code" [(ngModel)]="correctionDraft(item).category"><option value="">No change</option><option *ngFor="let category of categories" [value]="category.id">{{ category.name }}</option></select></label><label class="field-label">Tactics <span class="field-hint">Comma-separated</span><input [name]="'correction-tactics-' + item.report_code" [(ngModel)]="correctionDraft(item).tactics" placeholder="URGENCY, IMPERSONATION"></label></div><label class="field-label">Summary<textarea [name]="'correction-summary-' + item.report_code" [(ngModel)]="correctionDraft(item).summary" rows="2" maxlength="1000"></textarea></label><button type="button" class="button button-quiet" [disabled]="busy === 'correct-' + item.report_code" (click)="saveAnalysisCorrection(item)">{{ busy === 'correct-' + item.report_code ? 'Saving…' : 'Save human correction' }}</button></details>
+              <label *ngIf="canDecide" class="field-label">Decision note <span class="field-hint">Required · 5–2,000 characters</span><textarea [name]="'moderation-reason-' + item.report_code" [(ngModel)]="moderationReasons[item.report_code]" rows="2" minlength="5" maxlength="2000" placeholder="What evidence supports this decision?"></textarea></label>
+              <div *ngIf="canDecide" class="moderation-actions"><button type="button" class="button button-danger-soft" [disabled]="busy === 'moderate-' + item.report_code || (moderationReasons[item.report_code] || '').trim().length < 5" (click)="decideReport(item, 'reject')">Reject report</button><button type="button" class="button button-lime" [disabled]="busy === 'moderate-' + item.report_code || (moderationReasons[item.report_code] || '').trim().length < 5" (click)="decideReport(item, 'approve')">{{ busy === 'moderate-' + item.report_code ? 'Saving…' : 'Approve for public' }} <span>↗</span></button></div>
+              <div *ngIf="!canDecide" class="notice notice-info"><span class="notice-symbol">i</span><span>Analyst review is read-only. A moderator or administrator makes the final publication decision.</span></div>
+            </article>
+          </div>
+          <ng-template #emptyQueue><div class="empty-state compact-empty"><span>✓</span><strong>Nothing waiting for review</strong><p>When reports need a human decision, they will appear here.</p></div></ng-template>
+        </section>
+        <section class="panel moderation-panel candidate-panel"><div class="panel-heading"><div><p class="eyebrow">PATTERN CANDIDATES</p><h2>Emerging connections</h2></div><span class="panel-step">REVIEW BEFORE VERIFYING</span></div>
+          <div *ngIf="candidatePatterns.length; else emptyCandidates" class="candidate-list">
+            <article *ngFor="let pattern of candidatePatterns" class="candidate-row">
+              <div class="candidate-info"><span class="candidate-symbol">⌘</span><div><strong>{{ pattern.title }}</strong><small>{{ pattern.pattern_code }} · {{ pattern.category || 'UNCLASSIFIED' }} · {{ pattern.report_count || 0 }} reports · {{ pattern.verification_status }}</small><p>{{ pattern.description || 'Candidate cluster generated from related report signals.' }}</p><div class="tactic-list"><span *ngFor="let tactic of pattern.tactics?.slice(0, 4)">{{ tactic }}</span></div></div></div>
+              <div *ngIf="canDecide" class="candidate-action">
+                <input [attr.aria-label]="'Verification reason for ' + pattern.title" [(ngModel)]="candidateReasons[pattern.pattern_code]" [name]="'candidate-reason-' + pattern.pattern_code" placeholder="Verification rationale (5+ chars)">
+                <button type="button" class="button button-lime" [disabled]="busy === 'verify-' + pattern.pattern_code || (candidateReasons[pattern.pattern_code] || '').trim().length < 5 || (pattern.report_count || 0) < 2" (click)="verifyCandidate(pattern)">{{ busy === 'verify-' + pattern.pattern_code ? 'Verifying…' : 'Verify pattern' }} <span>✓</span></button>
+                <small *ngIf="(pattern.report_count || 0) < 2">At least two approved reports are required.</small>
+              </div>
+              <details *ngIf="canDecide" class="candidate-tools">
+                <summary>Other pattern actions</summary>
+                <div *ngIf="pattern.verification_status === 'UNDER_REVIEW'" class="candidate-edit">
+                  <p class="eyebrow">EDIT CANDIDATE</p>
+                  <label class="field-label">Title<input [name]="'edit-title-' + pattern.pattern_code" [(ngModel)]="candidateDraft(pattern).title" maxlength="200"></label>
+                  <label class="field-label">Description<textarea [name]="'edit-description-' + pattern.pattern_code" [(ngModel)]="candidateDraft(pattern).description" rows="2" maxlength="2000"></textarea></label>
+                  <div class="correction-grid"><label class="field-label">Category<select [name]="'edit-category-' + pattern.pattern_code" [(ngModel)]="candidateDraft(pattern).category"><option *ngFor="let category of categories" [value]="category.id">{{ category.name }}</option></select></label><label class="field-label">Tactics <span class="field-hint">Comma-separated</span><input [name]="'edit-tactics-' + pattern.pattern_code" [(ngModel)]="candidateDraft(pattern).tactics"></label></div>
+                  <label class="field-label">Edit rationale<input [name]="'edit-reason-' + pattern.pattern_code" [(ngModel)]="candidateDraft(pattern).reason" minlength="5" maxlength="2000" placeholder="Required audit note"></label>
+                  <button type="button" class="button button-quiet" [disabled]="busy === 'edit-' + pattern.pattern_code || candidateDraft(pattern).reason.trim().length < 5" (click)="saveCandidateEdit(pattern)">{{ busy === 'edit-' + pattern.pattern_code ? 'Saving…' : 'Save edits' }}</button>
+                </div>
+                <div *ngIf="pattern.verification_status === 'UNDER_REVIEW'" class="candidate-edit">
+                  <p class="eyebrow">MERGE INTO ANOTHER CANDIDATE</p>
+                  <select [name]="'merge-target-' + pattern.pattern_code" [(ngModel)]="candidateDraft(pattern).mergeTarget"><option value="">Choose target pattern</option><option *ngFor="let other of candidatePatterns" [ngValue]="other.pattern_code" [disabled]="other.pattern_code === pattern.pattern_code">{{ other.title }}</option></select>
+                  <input [name]="'merge-reason-' + pattern.pattern_code" [(ngModel)]="candidateDraft(pattern).mergeReason" minlength="5" maxlength="2000" placeholder="Merge rationale (5+ characters)">
+                  <button type="button" class="button button-quiet" [disabled]="busy === 'merge-' + pattern.pattern_code || !candidateDraft(pattern).mergeTarget || candidateDraft(pattern).mergeReason.trim().length < 5" (click)="mergeCandidate(pattern)">{{ busy === 'merge-' + pattern.pattern_code ? 'Merging…' : 'Merge candidate' }}</button>
+                </div>
+                <div *ngIf="pattern.verification_status !== 'DISPUTED'" class="candidate-edit">
+                  <p class="eyebrow">DISPUTE THIS PATTERN</p>
+                  <input [name]="'dispute-reason-' + pattern.pattern_code" [(ngModel)]="candidateDraft(pattern).disputeReason" minlength="5" maxlength="2000" placeholder="Dispute rationale (5+ characters)">
+                  <button type="button" class="button button-danger-soft" [disabled]="busy === 'dispute-' + pattern.pattern_code || candidateDraft(pattern).disputeReason.trim().length < 5" (click)="disputeCandidate(pattern)">{{ busy === 'dispute-' + pattern.pattern_code ? 'Saving…' : 'Mark disputed' }}</button>
+                </div>
+              </details>
+            </article>
+          </div>
+          <ng-template #emptyCandidates><div class="empty-state compact-empty"><span>⌁</span><strong>No candidate patterns to review</strong><p>Related report clusters will appear once the system identifies shared signals.</p></div></ng-template>
+        </section>
+        <section *ngIf="canDecide" class="panel settings-panel indicator-review"><div class="panel-heading"><div><p class="eyebrow">INDICATOR REPUTATION IS SEPARATE</p><h2>Verify an indicator</h2></div></div><p>Only verify an identifier after reviewing evidence. The API requires at least two approved public reports as sources.</p><div class="indicator-review-form"><select name="indicatorVerificationType" [(ngModel)]="indicatorVerificationType"><option value="URL">URL</option><option value="DOMAIN">Domain</option><option value="PHONE">Phone</option><option value="UPI">UPI ID</option></select><input name="indicatorVerificationValue" [(ngModel)]="indicatorVerificationValue" placeholder="Exact indicator"><input name="indicatorVerificationReason" [(ngModel)]="indicatorVerificationReason" minlength="5" maxlength="2000" placeholder="Evidence note (5+ characters)"><button type="button" class="button button-dark" [disabled]="busy === 'verify-indicator'" (click)="verifyIndicator()">{{ busy === 'verify-indicator' ? 'Verifying…' : 'Verify indicator' }} <span>↗</span></button></div></section>
+        <section *ngIf="moderationFeedback.length" class="panel moderation-panel feedback-panel"><div class="panel-heading"><div><p class="eyebrow">COMMUNITY FLAGS</p><h2>Open feedback for investigation</h2></div><span class="panel-step">{{ moderationFeedback.length }} OPEN</span></div><article *ngFor="let feedback of moderationFeedback" class="feedback-row"><span class="candidate-symbol">!</span><div><strong>{{ feedback.target_type }} · {{ feedback.target_id }}</strong><small>{{ formatDate(feedback.created_at) }} · {{ feedback.status }}</small><p>{{ feedback.reason }}</p></div></article></section>
+      </section>
+
+      <section *ngIf="view === 'admin'" class="page-content inner-page">
+        <div class="page-intro"><p class="eyebrow">ADMINISTRATION · RESTRICTED</p><h1>Keep the platform accountable.</h1><p>Monitor the health of the community and manage roles with an auditable reason for every change.</p></div>
+        <div *ngIf="adminSummary" class="metric-row admin-metrics"><article class="metric-card"><span class="metric-icon metric-lime">↗</span><div><small>ALL REPORTS</small><strong>{{ adminSummary.report_count }}</strong></div></article><article class="metric-card"><span class="metric-icon metric-yellow">◷</span><div><small>NEEDS REVIEW</small><strong>{{ adminSummary.pending_report_count }}</strong></div></article><article class="metric-card"><span class="metric-icon metric-blue">⌘</span><div><small>VERIFIED PATTERNS</small><strong>{{ adminSummary.verified_pattern_count }}</strong></div></article></div>
+        <section class="panel settings-panel admin-users-panel"><div class="panel-heading"><div><p class="eyebrow">ACCESS CONTROL</p><h2>Community accounts</h2></div></div>
+          <form class="pattern-search admin-search" (ngSubmit)="loadAdmin()"><label class="search-input-wrap"><span>⌕</span><input name="adminUserQuery" [(ngModel)]="adminUserQuery" placeholder="Find by email…"></label><button class="button button-dark" type="submit">Search <span>↗</span></button></form>
+          <div class="user-table-wrap"><table class="user-table"><thead><tr><th>ACCOUNT</th><th>ROLE</th><th>REASON · AUDITED</th><th>JOINED</th><th></th></tr></thead><tbody><tr *ngFor="let account of adminUsers"><td><strong>{{ account.profile?.display_name || account.email }}</strong><small>{{ account.email }}</small></td><td><select [name]="'role-' + account.id" [(ngModel)]="selectedRoles[account.id]" [disabled]="account.id === user?.id"><option value="USER">User</option><option value="ANALYST">Analyst</option><option value="MODERATOR">Moderator</option><option value="ADMIN">Admin</option></select></td><td><input [name]="'role-reason-' + account.id" [(ngModel)]="roleChangeReasons[account.id]" minlength="5" maxlength="2000" placeholder="Required rationale"></td><td>{{ formatDate(account.created_at) }}</td><td><button type="button" class="text-link" [disabled]="account.id === user?.id || busy === 'role-' + account.id || (roleChangeReasons[account.id] || '').trim().length < 5 || selectedRoles[account.id] === account.role" (click)="saveUserRole(account)">{{ busy === 'role-' + account.id ? 'Saving…' : 'Save role' }}</button></td></tr></tbody></table><div *ngIf="!adminUsers.length" class="empty-state compact-empty"><p>No matching accounts.</p></div></div>
+        </section>
+      </section>
+
+      <section *ngIf="view === 'profile'" class="page-content inner-page">
+        <div class="page-intro"><p class="eyebrow">YOUR ACCOUNT</p><h1>Set your own signal.</h1><p>Keep your profile current and decide what happens to your account.</p></div>
+        <div *ngIf="user" class="settings-grid profile-grid">
+          <section class="panel settings-panel"><div class="panel-heading"><div><p class="eyebrow">PROFILE DETAILS</p><h2>How you show up</h2></div></div><label class="field-label">Display name<input name="profileName" [(ngModel)]="profileName" maxlength="200"></label><label class="field-label">Region<input name="profileRegionEdit" [(ngModel)]="profileRegion" maxlength="100" placeholder="Optional"></label><label class="field-label">Email address<input [value]="user.email" disabled></label><div class="profile-role">ACCOUNT ROLE <strong>{{ user.role }}</strong></div><button type="button" class="button button-lime" [disabled]="busy === 'profile'" (click)="saveProfile()">{{ busy === 'profile' ? 'Saving…' : 'Save profile' }} <span>↗</span></button></section>
+          <section class="panel settings-panel deletion-panel"><span class="danger-icon">!</span><p class="eyebrow">DATA & CONTROL</p><h2>Request account deletion</h2><p>Your sessions will be revoked and your profile anonymized. Applicable data-retention requirements may affect some records.</p><button type="button" class="button button-danger-soft" [disabled]="busy === 'delete-account'" (click)="deleteAccount()">{{ busy === 'delete-account' ? 'Requesting…' : 'Request deletion' }}</button></section>
+        </div>
+        <div *ngIf="!user" class="panel empty-state"><h2>Sign in to manage your profile</h2><button type="button" class="button button-dark" (click)="openAuth()">Sign in <span>↗</span></button></div>
+      </section>
+
+      <footer *ngIf="view !== 'overview'" class="page-foot inner-foot"><span>SCAMPATTERN · INDIA FIRST, COMMUNITY ALWAYS</span><span>AI offers signals. People review evidence.</span></footer>
+    </div>
+  </main>
+</div>
+
+<div *ngIf="selectedReport as report" class="modal-backdrop" (click)="closeReport()">
+  <section class="modal report-modal" role="dialog" aria-modal="true" aria-labelledby="report-dialog-title" (click)="$event.stopPropagation()">
+    <button class="modal-close" type="button" aria-label="Close report" (click)="closeReport()">×</button>
+    <p class="eyebrow">PRIVATE SUBMISSION · {{ report.report_code }}</p><h2 id="report-dialog-title">Your analysis</h2>
+    <div class="analysis-grid"><div><small>PROCESSING</small><strong>{{ report.processing_status || 'COMPLETED' }}</strong></div><div><small>REVIEW</small><strong>{{ report.moderation_status || 'PENDING' }}</strong></div><div><small>CATEGORY</small><strong>{{ analysisCategory(report.analysis).replaceAll('_', ' ') }}</strong></div></div>
+    <blockquote>{{ report.sanitized_content || 'Original report content is kept private.' }}</blockquote>
+    <p>{{ report.analysis?.summary || 'Analysis is not available for this report yet.' }}</p>
+    <div *ngIf="report.analysis?.tactics?.length" class="tactic-list"><span *ngFor="let tactic of report.analysis?.tactics">{{ tactic }}</span></div>
+    <div *ngIf="report.analysis?.entities?.length" class="evidence-list"><small>EXTRACTED INDICATORS</small><span *ngFor="let entity of report.analysis?.entities">{{ entity.type }} <strong>{{ entity.value || entity.normalized_value }}</strong></span></div>
+    <div class="disclaimer">Automated analysis is not proof of fraud. Your report is not public unless a moderator approves it.</div>
+    <label class="field-label">Suggest a correction <textarea name="feedbackReason" [(ngModel)]="feedbackReason" minlength="5" maxlength="2000" rows="3" placeholder="Tell the review team what should be corrected…"></textarea></label>
+    <button type="button" class="button button-lime" [disabled]="busy === 'feedback' || feedbackReason.trim().length < 5" (click)="sendFeedback(report)">Send correction <span>↗</span></button>
+  </section>
+</div>
+
+<div *ngIf="authOpen" class="modal-backdrop auth-backdrop" (click)="closeAuth()">
+  <section class="modal auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" (click)="$event.stopPropagation()">
+    <button class="modal-close" type="button" aria-label="Close sign in" (click)="closeAuth()">×</button>
+    <a class="brand modal-brand" href="#" (click)="$event.preventDefault()"><span class="brand-mark"><span></span><span></span><span></span></span><span class="brand-copy"><strong>scampattern</strong><small>COMMUNITY SIGNAL DESK</small></span></a>
+    <p class="eyebrow">{{ authMode === 'login' ? 'GOOD TO HAVE YOU BACK' : 'JOIN THE COMMUNITY' }}</p>
+    <h2 id="auth-title">{{ authMode === 'login' ? 'Sign in to your account.' : 'Create your account.' }}</h2>
+    <p class="auth-copy">{{ authMode === 'login' ? 'Your reports and preferences, safely in one place.' : 'A shared signal helps the whole community.' }}</p>
+    <form #authForm="ngForm" (ngSubmit)="submitAuth(authForm)">
+      <label *ngIf="authMode === 'register'" class="field-label">Display name<input name="displayName" [(ngModel)]="displayName" (ngModelChange)="clearAuthError()" required maxlength="200" autocomplete="name"><small *ngIf="authSubmitted && authForm.controls['displayName']?.errors?.['required']" class="field-error">Enter a display name.</small></label>
+      <label *ngIf="authMode !== 'reset'" class="field-label">Email address<input name="authEmail" [(ngModel)]="authEmail" (ngModelChange)="clearAuthError()" type="email" required email autocomplete="email"><small *ngIf="(authSubmitted || authForm.controls['authEmail']?.touched) && authForm.controls['authEmail']?.errors?.['required']" class="field-error">Enter your email address.</small><small *ngIf="(authSubmitted || authForm.controls['authEmail']?.touched) && authForm.controls['authEmail']?.errors?.['email']" class="field-error">Enter a valid email address.</small></label>
+      <label *ngIf="authMode === 'login' || authMode === 'register' || authMode === 'reset'" class="field-label">{{ authMode === 'reset' ? 'New password' : 'Password' }}<input name="authPassword" [(ngModel)]="authPassword" (ngModelChange)="clearAuthError()" type="password" required [minlength]="authMode === 'register' || authMode === 'reset' ? 12 : 1" maxlength="128" [autocomplete]="authMode === 'login' ? 'current-password' : 'new-password'"><small *ngIf="authMode === 'register' || authMode === 'reset'" class="field-hint">Use at least 12 characters.</small><small *ngIf="(authMode === 'register' || authMode === 'reset') && (authSubmitted || authForm.controls['authPassword']?.touched) && authForm.controls['authPassword']?.errors?.['required']" class="field-error">Enter a password.</small><small *ngIf="(authMode === 'register' || authMode === 'reset') && (authSubmitted || authForm.controls['authPassword']?.touched) && authForm.controls['authPassword']?.errors?.['minlength']" class="field-error">Password must be at least 12 characters ({{ authPassword.length }}/12 entered).</small></label>
+      <button class="button button-lime auth-submit" type="submit" [disabled]="busy === 'auth'">{{ busy === 'auth' ? 'Please wait…' : authMode === 'login' ? 'Sign in securely' : authMode === 'register' ? 'Create account' : authMode === 'forgot' ? 'Send reset instructions' : 'Update password' }} <span>↗</span></button>
+    </form>
+    <p *ngIf="authMode === 'login'" class="auth-switch"><button type="button" (click)="setAuthMode('forgot')">Forgot password?</button></p>
+    <p *ngIf="authMode === 'login' || authMode === 'register'" class="auth-switch">{{ authMode === 'login' ? 'New to ScamPattern?' : 'Already part of the community?' }} <button type="button" (click)="setAuthMode(authMode === 'login' ? 'register' : 'login')">{{ authMode === 'login' ? 'Create an account' : 'Sign in' }}</button></p>
+    <p *ngIf="authMode === 'forgot' || authMode === 'reset'" class="auth-switch"><button type="button" (click)="setAuthMode('login')">Back to sign in</button></p>
+    <small class="auth-privacy">We never publish your report without human review.</small>
+  </section>
+</div>
